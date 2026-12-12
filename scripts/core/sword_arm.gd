@@ -12,6 +12,10 @@ const DIRS_4 := ["high_right", "high_left", "low_left", "low_right"]
 
 var tuning: Tuning
 var style: Dictionary
+## The point between the shoulders. Guard positions are measured from here.
+var shoulder := Vector3(0.0, 1.3, 0.0)
+## How far the grip can be from the shoulder point, from the character's arm length.
+var reach := 0.56
 
 var mode: String = "point_forward"
 var guard_key: String = "high_right"
@@ -33,9 +37,13 @@ var _seg_index := 0
 var _seg_elapsed := 0.0
 var _end_guard := ""
 
-func _init(p_tuning: Tuning, p_style: Dictionary) -> void:
+func _init(p_tuning: Tuning, p_style: Dictionary, p_character: Dictionary = {}) -> void:
 	tuning = p_tuning
 	style = p_style
+	if p_character.has("shoulder_centre"):
+		var c: Array = p_character["shoulder_centre"]
+		shoulder = Vector3(c[0], c[1], c[2])
+		reach = float(p_character["arm_length"]) + float(p_character["shoulder_half_width"])
 	mode = style.get("default_mode", "point_forward")
 	guard_key = style.get("default_guard", "high_right")
 	var g := guard_pose(mode, guard_key)
@@ -46,7 +54,11 @@ func guard_pose(p_mode: String, key: String) -> Array:
 	var g: Dictionary = style["guards"][p_mode][key]
 	var h: Array = g["hands"]
 	var p: Array = g["point"]
-	return [Vector3(h[0], h[1], h[2]), Vector3(p[0], p[1], p[2]).normalized()]
+	return [_within_reach(shoulder + Vector3(h[0], h[1], h[2])), Vector3(p[0], p[1], p[2]).normalized()]
+
+## Keeps the grip where the arms can actually hold it.
+func _within_reach(h: Vector3) -> Vector3:
+	return shoulder + (h - shoulder).limit_length(reach)
 
 func guard_name() -> String:
 	return style["guards"][mode][guard_key]["name"]
@@ -117,11 +129,12 @@ func _start_cut() -> void:
 	var start := guard_pose(mode, guard_key)
 	var sh: Vector3 = start[0]
 	var sp: Vector3 = start[1]
-	var side := signf(sh.z)
-	var high := sh.y >= 1.25
-	var windup_h := sh + Vector3(-0.06, 0.03, 0.0)
+	var rel := sh - shoulder
+	var side := signf(rel.z)
+	var high := rel.y >= -0.25
+	var windup_h := _within_reach(sh + Vector3(-0.06, 0.03, 0.0))
 	var windup_p := (sp + Vector3(-0.3, 0.15, 0.0)).normalized()
-	var strike_h := Vector3(0.55, clampf(sh.y * 0.5 + 0.7, 1.2, 1.5), sh.z * 0.3)
+	var strike_h := _within_reach(shoulder + Vector3(0.55, clampf(rel.y * 0.5 - 0.05, -0.3, 0.0), rel.z * 0.3))
 	var strike_p := Vector3(1.0, -0.3 if high else 0.3, -side * 0.4)
 	_end_guard = style["cut_ends"][guard_key]
 	var end := guard_pose(mode, _end_guard)
@@ -139,9 +152,10 @@ func _start_thrust() -> void:
 	attack_from = guard_name()
 	var start := guard_pose(mode, guard_key)
 	var sh: Vector3 = start[0]
-	var high := sh.y >= 1.25
-	var windup_h := sh + Vector3(-0.08, 0.0, 0.0)
-	var strike_h := Vector3(0.65, clampf(sh.y, 1.15, 1.55), 0.0)
+	var rel := sh - shoulder
+	var high := rel.y >= -0.25
+	var windup_h := _within_reach(sh + Vector3(-0.08, 0.0, 0.0))
+	var strike_h := _within_reach(shoulder + Vector3(0.65, clampf(rel.y, -0.35, 0.05), 0.0))
 	var strike_p := Vector3(1.0, -0.08 if high else 0.08, 0.0)
 	_end_guard = guard_key
 	_set_segments([

@@ -20,6 +20,9 @@ static func style(id: String) -> Dictionary:
 static func weapon(id: String) -> Dictionary:
 	return load_json("res://data/weapons/%s.json" % id)
 
+static func character(id: String) -> Dictionary:
+	return load_json("res://data/characters/%s.json" % id)
+
 static func tuning() -> Tuning:
 	var path := "res://data/tuning.tres"
 	if ResourceLoader.exists(path):

@@ -8,11 +8,13 @@ var failures := 0
 var tuning: Tuning
 var style: Dictionary
 var weapon: Dictionary
+var character: Dictionary
 
 func _initialize() -> void:
 	tuning = Tuning.new()
 	style = Content.style("liechtenauer_longsword")
 	weapon = Content.weapon("longsword")
+	character = Content.character("renaissance_man")
 	test_advance_step()
 	test_retreat_step()
 	test_passing_step_by_double_tap()
@@ -38,10 +40,10 @@ func check(cond: bool, msg: String) -> void:
 
 func pair(gap_centres: float) -> Array:
 	var a := Fencer.new()
-	a.setup("P1", tuning, style, weapon, Color.RED)
+	a.setup("P1", tuning, style, weapon, Color.RED, character)
 	a.place(-gap_centres * 0.5, 1)
 	var b := Fencer.new()
-	b.setup("P2", tuning, style, weapon, Color.BLUE)
+	b.setup("P2", tuning, style, weapon, Color.BLUE, character)
 	b.place(gap_centres * 0.5, -1)
 	return [a, b]
 
@@ -135,7 +137,7 @@ func test_min_gap() -> void:
 
 func test_guard_selection_8() -> void:
 	print("Guards, 8 directions")
-	var arm := SwordArm.new(tuning, style)
+	var arm := SwordArm.new(tuning, style, character)
 	var cases := {
 		Vector2(0, 1): "high", Vector2(1, 1): "high_right", Vector2(1, 0): "right", Vector2(1, -1): "low_right",
 		Vector2(0, -1): "low", Vector2(-1, -1): "low_left", Vector2(-1, 0): "left", Vector2(-1, 1): "high_left",
@@ -150,7 +152,7 @@ func test_guard_selection_4() -> void:
 	print("Guards, 4 directions")
 	var t := Tuning.new()
 	t.guard_directions = 4
-	var arm := SwordArm.new(t, style)
+	var arm := SwordArm.new(t, style, character)
 	arm.update(Vector2(0.2, 0.9), false, false, false, 0.5)
 	check(arm.guard_key == "high_right", "up and slightly right -> high right")
 	arm.update(Vector2(-0.9, -0.2), false, false, false, 0.5)
@@ -158,7 +160,7 @@ func test_guard_selection_4() -> void:
 
 func test_toggle_point() -> void:
 	print("Point forward or back")
-	var arm := SwordArm.new(tuning, style)
+	var arm := SwordArm.new(tuning, style, character)
 	arm.update(Vector2.ZERO, true, false, false, 0.5)
 	check(arm.mode == "point_back", "click switches to point back")
 	check(arm.point.x < 0.0, "the point now aims backwards")

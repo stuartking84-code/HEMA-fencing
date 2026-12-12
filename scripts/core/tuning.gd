@@ -48,6 +48,10 @@ extends Resource
 @export var thrust_hold: float = 0.06
 @export var thrust_recovery: float = 0.2
 
+@export_group("Display")
+## Shows the boxes used for hit detection over the fencer models.
+@export var show_hit_boxes: bool = false
+
 @export_group("Judging")
 ## Hits by both fencers within this time count as a double hit, in seconds.
 @export var double_hit_window: float = 0.3

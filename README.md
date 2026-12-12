@@ -3,7 +3,7 @@
 A longsword duelling game prototype in Godot, aiming to feel as close to real fencing as possible.
 Low-poly look for now, in the spirit of early 3D fighting games.
 
-This first build is a **block fencer sandbox**: two box-bodied fencers with the real sword model,
+This first build is a **fencer sandbox**: two rigged fencers (arms and legs placed by IK) with the real sword model,
 used to try out distance, tempo-based footwork, guards, cuts and thrusts before the rigged
 models and physics arrive.
 
@@ -43,10 +43,12 @@ step length and time, double-tap window, number of guard directions, cut and thr
 | --- | --- |
 | `data/weapons/` | One JSON file per weapon (model, length, grip) |
 | `data/styles/` | One JSON file per tradition: guard positions and where each cut ends |
+| `data/characters/` | One JSON file per fencer model: skeleton bone names, body sizes, hit boxes |
 | `data/tuning.tres` | Timings and distances |
 | `scripts/core/` | Game logic with no visuals: footwork, sword arm, judge, data loading |
 | `scripts/input/` | Controller and keyboard input, turned into an `Intent` the fencer reads |
-| `scripts/fencer.gd` | Turns the logic into a block body and hit boxes |
+| `scripts/fencer.gd` | Turns the logic into the fencer model, its IK targets and hit boxes |
+| `scripts/visual/limb_ik.gd` | Two-bone IK that puts the hands on the grip and the feet on the floor |
 | `scripts/match.gd` | The sandbox scene: arena, camera, readout |
 | `tests/` | Headless tests |
 
@@ -59,6 +61,9 @@ godot --headless --path . --script res://tests/run_tests.gd
 ```
 
 ## Placeholders
+
+Guard positions are measured from the point between the shoulders, so they fit any body.
+Turn on `show_hit_boxes` in the tuning file to see the boxes used for hits.
 
 Guard positions, cut paths and hit detection are placeholders for trying out the controls.
 The guard names are descriptive until the real guard list is set. Hit detection is geometric for now;

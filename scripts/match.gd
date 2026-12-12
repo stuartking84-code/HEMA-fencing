@@ -3,10 +3,12 @@ extends Node3D
 
 const START_CENTRE := 1.6
 const STYLE_ID := "liechtenauer_longsword"
+const CHARACTER_ID := "renaissance_man"
 
 var tuning: Tuning
 var style: Dictionary
 var weapon: Dictionary
+var character: Dictionary
 var p1: Fencer
 var p2: Fencer
 var src1: InputSource
@@ -26,6 +28,7 @@ func _ready() -> void:
 	tuning = Content.tuning()
 	style = Content.style(STYLE_ID)
 	weapon = Content.weapon(style.get("weapon", "longsword"))
+	character = Content.character(CHARACTER_ID)
 	_build_world()
 	p1 = _make_fencer("P1", Color(0.78, 0.22, 0.2))
 	p2 = _make_fencer("P2", Color(0.2, 0.36, 0.8))
@@ -50,7 +53,7 @@ func _assign_controllers() -> void:
 func _make_fencer(n: String, c: Color) -> Fencer:
 	var f := Fencer.new()
 	f.name = n
-	f.setup(n, tuning, style, weapon, c)
+	f.setup(n, tuning, style, weapon, c, character)
 	add_child(f)
 	f.build_visuals()
 	return f
