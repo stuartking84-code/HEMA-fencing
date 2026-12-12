@@ -1,0 +1,200 @@
+class_name SwordArm
+extends RefCounted
+## Guard positions, cuts and thrusts. Works in the fencer's own space:
+## x = towards the opponent, y = up, z = the fencer's right.
+## Pure logic with no nodes, so it can be tested headless.
+
+enum Action { NONE, CUT, THRUST }
+
+const ACTION_NAMES := { Action.NONE: "", Action.CUT: "Cut", Action.THRUST: "Thrust" }
+const DIRS_8 := ["right", "high_right", "high", "high_left", "left", "low_left", "low", "low_right"]
+const DIRS_4 := ["high_right", "high_left", "low_left", "low_right"]
+
+var tuning: Tuning
+var style: Dictionary
+
+var mode: String = "point_forward"
+var guard_key: String = "high_right"
+
+## Current pose: where the hands hold the grip, and where the point is aimed.
+var hands: Vector3
+var point: Vector3
+
+var action: Action = Action.NONE
+## Increases with every attack, so the judge scores each attack at most once.
+var attack_id := 0
+## Set by the judge once this attack has hit or met the other blade.
+var attack_resolved := false
+var attack_from := ""
+
+# Pose moves are lists of segments: { dur, from_h, from_p, to_h, to_p, active }.
+var _segments: Array = []
+var _seg_index := 0
+var _seg_elapsed := 0.0
+var _end_guard := ""
+
+func _init(p_tuning: Tuning, p_style: Dictionary) -> void:
+	tuning = p_tuning
+	style = p_style
+	mode = style.get("default_mode", "point_forward")
+	guard_key = style.get("default_guard", "high_right")
+	var g := guard_pose(mode, guard_key)
+	hands = g[0]
+	point = g[1]
+
+func guard_pose(p_mode: String, key: String) -> Array:
+	var g: Dictionary = style["guards"][p_mode][key]
+	var h: Array = g["hands"]
+	var p: Array = g["point"]
+	return [Vector3(h[0], h[1], h[2]), Vector3(p[0], p[1], p[2]).normalized()]
+
+func guard_name() -> String:
+	return style["guards"][mode][guard_key]["name"]
+
+func is_attacking() -> bool:
+	return action != Action.NONE
+
+## True while the blade can score: the second half of the strike and the follow-through.
+func is_active() -> bool:
+	if action == Action.NONE or _seg_index >= _segments.size():
+		return false
+	var s: Dictionary = _segments[_seg_index]
+	if not s["active"]:
+		return false
+	if s.get("active_from_half", false):
+		return _seg_elapsed >= s["dur"] * 0.5
+	return true
+
+func update(guard_input: Vector2, toggle_point: bool, cut: bool, thrust: bool, delta: float) -> void:
+	if action == Action.NONE:
+		if toggle_point:
+			mode = "point_back" if mode == "point_forward" else "point_forward"
+			_move_to_guard(guard_key)
+		var key := _guard_from_stick(guard_input)
+		if key != "" and key != guard_key:
+			_move_to_guard(key)
+		if cut:
+			_start_cut()
+		elif thrust:
+			_start_thrust()
+	_advance(delta)
+
+## Stops an attack where it is and recovers into the current guard position.
+func interrupt() -> void:
+	if action == Action.NONE:
+		return
+	var g := guard_pose(mode, _end_guard if _end_guard != "" else guard_key)
+	_set_segments([_seg(tuning.cut_recovery, g[0], g[1], false)])
+
+func _guard_from_stick(v: Vector2) -> String:
+	if v.length() < tuning.guard_threshold:
+		if tuning.neutral_returns_to_center:
+			return "right" if tuning.guard_directions == 8 else ""
+		return ""
+	if not tuning.guard_stick_x_is_fencer_right:
+		v.x = -v.x
+	var angle := fposmod(atan2(v.y, v.x), TAU)
+	if tuning.guard_directions == 8:
+		var i := int(round(angle / (TAU / 8.0))) % 8
+		return DIRS_8[i]
+	var q := int(angle / (TAU / 4.0)) % 4
+	# Quadrants counted from the right, anticlockwise: up-right, up-left, down-left, down-right.
+	return DIRS_4[q]
+
+func _seg(dur: float, to_h: Vector3, to_p: Vector3, active: bool, from_half := false) -> Dictionary:
+	return { "dur": maxf(dur, 0.001), "to_h": to_h, "to_p": to_p.normalized(), "active": active, "active_from_half": from_half }
+
+func _move_to_guard(key: String) -> void:
+	guard_key = key
+	var g := guard_pose(mode, key)
+	_set_segments([_seg(tuning.guard_change_time, g[0], g[1], false)])
+
+func _start_cut() -> void:
+	action = Action.CUT
+	attack_id += 1
+	attack_resolved = false
+	attack_from = guard_name()
+	var start := guard_pose(mode, guard_key)
+	var sh: Vector3 = start[0]
+	var sp: Vector3 = start[1]
+	var side := signf(sh.z)
+	var high := sh.y >= 1.25
+	var windup_h := sh + Vector3(-0.06, 0.03, 0.0)
+	var windup_p := (sp + Vector3(-0.3, 0.15, 0.0)).normalized()
+	var strike_h := Vector3(0.55, clampf(sh.y * 0.5 + 0.7, 1.2, 1.5), sh.z * 0.3)
+	var strike_p := Vector3(1.0, -0.3 if high else 0.3, -side * 0.4)
+	_end_guard = style["cut_ends"][guard_key]
+	var end := guard_pose(mode, _end_guard)
+	_set_segments([
+		_seg(tuning.cut_windup, windup_h, windup_p, false),
+		_seg(tuning.cut_to_strike, strike_h, strike_p, true, true),
+		_seg(tuning.cut_follow_through, end[0], end[1], true),
+		_seg(tuning.cut_recovery, end[0], end[1], false),
+	])
+
+func _start_thrust() -> void:
+	action = Action.THRUST
+	attack_id += 1
+	attack_resolved = false
+	attack_from = guard_name()
+	var start := guard_pose(mode, guard_key)
+	var sh: Vector3 = start[0]
+	var high := sh.y >= 1.25
+	var windup_h := sh + Vector3(-0.08, 0.0, 0.0)
+	var strike_h := Vector3(0.65, clampf(sh.y, 1.15, 1.55), 0.0)
+	var strike_p := Vector3(1.0, -0.08 if high else 0.08, 0.0)
+	_end_guard = guard_key
+	_set_segments([
+		_seg(tuning.thrust_windup, windup_h, start[1], false),
+		_seg(tuning.thrust_to_strike, strike_h, strike_p, true, true),
+		_seg(tuning.thrust_hold, strike_h, strike_p, true),
+		_seg(tuning.thrust_recovery, sh, start[1], false),
+	])
+
+func _set_segments(list: Array) -> void:
+	var from_h := hands
+	var from_p := point
+	for s in list:
+		s["from_h"] = from_h
+		s["from_p"] = from_p
+		from_h = s["to_h"]
+		from_p = s["to_p"]
+	_segments = list
+	_seg_index = 0
+	_seg_elapsed = 0.0
+
+func _advance(delta: float) -> void:
+	var remaining := delta
+	while _seg_index < _segments.size():
+		var s: Dictionary = _segments[_seg_index]
+		_seg_elapsed += remaining
+		if _seg_elapsed < s["dur"]:
+			var t := _ease(_seg_elapsed / s["dur"])
+			hands = (s["from_h"] as Vector3).lerp(s["to_h"], t)
+			point = _slerp(s["from_p"], s["to_p"], t)
+			return
+		remaining = _seg_elapsed - s["dur"]
+		hands = s["to_h"]
+		point = s["to_p"]
+		_seg_index += 1
+		_seg_elapsed = 0.0
+		# Re-base the next segment on where we actually are (matters after an interrupt).
+		if _seg_index < _segments.size():
+			_segments[_seg_index]["from_h"] = hands
+			_segments[_seg_index]["from_p"] = point
+	if action != Action.NONE:
+		action = Action.NONE
+		if _end_guard != "":
+			guard_key = _end_guard
+		_end_guard = ""
+	_segments = []
+	_seg_index = 0
+
+static func _slerp(a: Vector3, b: Vector3, t: float) -> Vector3:
+	# Vector3.slerp misbehaves for nearly opposite vectors, so nudge them apart.
+	if a.dot(b) < -0.999:
+		a = (a + Vector3(0.0, 0.05, 0.0)).normalized()
+	return a.slerp(b, t).normalized()
+
+static func _ease(t: float) -> float:
+	return t * t * (3.0 - 2.0 * t)

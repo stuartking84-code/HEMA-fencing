@@ -1,0 +1,34 @@
+{
+  "id": "liechtenauer_longsword",
+  "name": "Liechtenauer longsword",
+  "weapon": "longsword",
+  "_comment": "Placeholder guard poses for the sandbox. Positions are in the fencer's own space: x = towards the opponent, y = up, z = the fencer's right. 'hands' is where the grip sits, in metres. 'point' is the direction the blade points. Names are descriptive until stu sets the real guard list.",
+  "guards": {
+    "point_forward": {
+      "high":       { "name": "Point forward, high",        "hands": [0.30, 1.70,  0.00], "point": [1.0, -0.10,  0.00] },
+      "high_right": { "name": "Point forward, high right",  "hands": [0.25, 1.65,  0.25], "point": [1.0, -0.15, -0.20] },
+      "right":      { "name": "Point forward, right",       "hands": [0.30, 1.30,  0.25], "point": [1.0,  0.05, -0.15] },
+      "low_right":  { "name": "Point forward, low right",   "hands": [0.30, 1.00,  0.20], "point": [1.0,  0.35, -0.15] },
+      "low":        { "name": "Point forward, low",         "hands": [0.35, 0.95,  0.00], "point": [1.0, -0.60,  0.00] },
+      "low_left":   { "name": "Point forward, low left",    "hands": [0.30, 1.00, -0.20], "point": [1.0,  0.35,  0.15] },
+      "left":       { "name": "Point forward, left",        "hands": [0.30, 1.30, -0.25], "point": [1.0,  0.05,  0.15] },
+      "high_left":  { "name": "Point forward, high left",   "hands": [0.25, 1.65, -0.25], "point": [1.0, -0.15,  0.20] }
+    },
+    "point_back": {
+      "high":       { "name": "Point back, high",           "hands": [0.10, 1.85,  0.00], "point": [-0.6,  0.60,  0.00] },
+      "high_right": { "name": "Point back, high right",     "hands": [0.05, 1.60,  0.30], "point": [-0.5,  0.80,  0.10] },
+      "right":      { "name": "Point back, right",          "hands": [0.00, 1.30,  0.32], "point": [-0.9,  0.10,  0.20] },
+      "low_right":  { "name": "Point back, low right",      "hands": [0.00, 1.00,  0.30], "point": [-0.8, -0.50,  0.10] },
+      "low":        { "name": "Point back, low",            "hands": [0.10, 0.95,  0.00], "point": [-0.4, -0.90,  0.00] },
+      "low_left":   { "name": "Point back, low left",       "hands": [0.00, 1.00, -0.30], "point": [-0.8, -0.50, -0.10] },
+      "left":       { "name": "Point back, left",           "hands": [0.00, 1.30, -0.32], "point": [-0.9,  0.10, -0.20] },
+      "high_left":  { "name": "Point back, high left",      "hands": [0.05, 1.60, -0.30], "point": [-0.5,  0.80, -0.10] }
+    }
+  },
+  "cut_ends": {
+    "high": "low", "high_right": "low_left", "right": "left", "low_right": "high_left",
+    "low": "high", "low_left": "high_right", "left": "right", "high_left": "low_right"
+  },
+  "default_guard": "high_right",
+  "default_mode": "point_forward"
+}

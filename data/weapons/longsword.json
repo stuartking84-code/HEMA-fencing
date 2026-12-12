@@ -1,0 +1,13 @@
+{
+  "id": "longsword",
+  "name": "Longsword",
+  "model": "res://assets/weapons/longsword.glb",
+  "_comment": "Model units: the source mesh is 1.0 long along X, pommel at -0.5, cross at about -0.3, tip at +0.5.",
+  "model_scale": 1.2,
+  "model_grip_x": -0.4,
+  "model_thickness_center_y": 0.0256,
+  "length": 1.2,
+  "grip_to_tip": 1.08,
+  "grip_to_pommel": 0.12,
+  "two_handed": true
+}
