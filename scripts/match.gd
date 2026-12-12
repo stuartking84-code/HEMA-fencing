@@ -18,6 +18,8 @@ var pad2: GamepadSource
 var last1 := Intent.new()
 var last2 := Intent.new()
 var input_label: Label
+var editor: GuardEditor
+var editor_label: Label
 var judge: Judge
 var camera: Camera3D
 var hud: Label
@@ -41,6 +43,7 @@ func _ready() -> void:
 	judge = Judge.new(tuning)
 	judge.event.connect(_on_event)
 	_build_hud()
+	editor = GuardEditor.new(p1, style, "res://data/styles/%s.json" % STYLE_ID)
 	reset_bout()
 
 ## The first connected controller is player 1, the second is player 2,
@@ -65,6 +68,14 @@ func reset_bout() -> void:
 	_on_event("En garde")
 
 func _physics_process(delta: float) -> void:
+	if editor.toggle_pressed(pad1.device):
+		if editor.active:
+			editor.close()
+		else:
+			editor.open()
+	if editor.active:
+		editor.update(delta)
+		return
 	var i1 := src1.poll(delta)
 	var i2 := src2.poll(delta)
 	last1 = i1
@@ -78,7 +89,10 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	p1.update_visuals(delta)
 	p2.update_visuals(delta)
-	_update_camera(delta)
+	if editor.active:
+		camera.global_transform = camera.global_transform.interpolate_with(editor.camera_transform(), clampf(delta * 6.0, 0.0, 1.0))
+	else:
+		_update_camera(delta)
 	_update_hud()
 
 # --- World ----------------------------------------------------------------------
@@ -128,8 +142,8 @@ func _update_camera(delta: float) -> void:
 	var gap := absf(b - a)
 	var dist := maxf(4.2, gap * 1.15 + 2.6)
 	var target := Vector3(mid, 1.35, dist)
-	camera.position = target if camera.position == Vector3.ZERO else camera.position.lerp(target, clampf(delta * 4.0, 0.0, 1.0))
-	camera.look_at(Vector3(camera.position.x, 1.1, 0.0))
+	var t := Transform3D(Basis.looking_at(Vector3(0, 1.1 - 1.35, -dist), Vector3.UP), target)
+	camera.global_transform = t if camera.position == Vector3.ZERO else camera.global_transform.interpolate_with(t, clampf(delta * 4.0, 0.0, 1.0))
 
 # --- HUD ------------------------------------------------------------------------
 
@@ -159,6 +173,12 @@ func _build_hud() -> void:
 	input_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	input_label.add_theme_constant_override("outline_size", 6)
 	layer.add_child(input_label)
+	editor_label = Label.new()
+	editor_label.position = Vector2(16, 12)
+	editor_label.add_theme_font_size_override("font_size", 17)
+	editor_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	editor_label.add_theme_constant_override("outline_size", 6)
+	layer.add_child(editor_label)
 
 func _fencer_line(f: Fencer) -> String:
 	var lead := "left" if f.footwork.lead_left else "right"
@@ -190,6 +210,13 @@ func _update_hud() -> void:
 		_fencer_line(p1), _fencer_line(p2), gap, reach_needed(p1, p2), reach_needed(p2, p1)]
 	log_label.text = "\n".join(_events)
 	input_label.text = _input_text()
+	editor_label.visible = editor.active
+	hud.visible = not editor.active
+	log_label.visible = not editor.active
+	if editor.active:
+		editor_label.text = editor.text()
+	else:
+		editor_label.text = ""
 
 ## Shows which controllers Godot can see and what each player is pressing.
 func _input_text() -> String:

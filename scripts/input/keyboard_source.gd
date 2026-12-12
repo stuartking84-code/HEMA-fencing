@@ -1,7 +1,7 @@
 class_name KeyboardSource
 extends InputSource
 ## Keyboard fallback for testing without a controller (player 1 only).
-## A / D: step. Arrow keys: guard. Q: point forward or back. J: cut. K: thrust. R: reset.
+## A / D: step. Arrow keys: guard. Q: point forward or back. J: cut. K: thrust. R: reset. F1: guard editor.
 
 var _prev := {}
 

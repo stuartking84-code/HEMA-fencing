@@ -4,22 +4,67 @@
   "model": "res://assets/characters/fencer.glb",
   "_comment": "The source model is 1 unit tall, faces +Z and uses a Mixamo skeleton. Lengths below are in metres after scaling.",
   "height": 1.78,
-  "crouch": 0.15,
+  "crouch": 0.18,
   "bones": {
-    "left_upper_arm": "mixamorig_LeftArm", "left_forearm": "mixamorig_LeftForeArm", "left_hand": "mixamorig_LeftHand",
-    "right_upper_arm": "mixamorig_RightArm", "right_forearm": "mixamorig_RightForeArm", "right_hand": "mixamorig_RightHand",
-    "left_thigh": "mixamorig_LeftUpLeg", "left_shin": "mixamorig_LeftLeg", "left_foot": "mixamorig_LeftFoot",
-    "right_thigh": "mixamorig_RightUpLeg", "right_shin": "mixamorig_RightLeg", "right_foot": "mixamorig_RightFoot"
+    "left_upper_arm": "mixamorig_LeftArm",
+    "left_forearm": "mixamorig_LeftForeArm",
+    "left_hand": "mixamorig_LeftHand",
+    "right_upper_arm": "mixamorig_RightArm",
+    "right_forearm": "mixamorig_RightForeArm",
+    "right_hand": "mixamorig_RightHand",
+    "left_thigh": "mixamorig_LeftUpLeg",
+    "left_shin": "mixamorig_LeftLeg",
+    "left_foot": "mixamorig_LeftFoot",
+    "right_thigh": "mixamorig_RightUpLeg",
+    "right_shin": "mixamorig_RightLeg",
+    "right_foot": "mixamorig_RightFoot"
   },
-  "shoulder_centre": [0.0, 1.30, 0.0],
+  "shoulder_centre": [
+    0.0,
+    1.27,
+    0.0
+  ],
   "shoulder_half_width": 0.14,
   "arm_length": 0.42,
-  "hip_height": 0.89,
+  "hip_height": 0.86,
   "ankle_height": 0.135,
-  "foot_spread": 0.13,
+  "foot_spread": 0.17,
   "hit_boxes": {
-    "head":  { "centre": [0.03, 1.55, 0.0], "size": [0.22, 0.24, 0.2] },
-    "torso": { "centre": [0.0, 1.13, 0.0], "size": [0.22, 0.42, 0.34] },
-    "hips":  { "centre": [0.0, 0.86, 0.0], "size": [0.24, 0.16, 0.34] }
+    "head": {
+      "centre": [
+        0.03,
+        1.52,
+        0.0
+      ],
+      "size": [
+        0.22,
+        0.24,
+        0.2
+      ]
+    },
+    "torso": {
+      "centre": [
+        0.0,
+        1.1,
+        0.0
+      ],
+      "size": [
+        0.22,
+        0.42,
+        0.34
+      ]
+    },
+    "hips": {
+      "centre": [
+        0.0,
+        0.83,
+        0.0
+      ],
+      "size": [
+        0.24,
+        0.16,
+        0.34
+      ]
+    }
   }
 }

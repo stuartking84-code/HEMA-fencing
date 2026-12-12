@@ -22,12 +22,14 @@ func _initialize() -> void:
 	test_min_gap()
 	test_guard_selection_8()
 	test_guard_selection_4()
+	test_default_guards()
 	test_toggle_point()
 	test_cut_out_of_distance_misses()
 	test_cut_in_distance_hits()
 	test_cut_with_step_hits()
 	test_cut_into_guard_meets_blade()
 	test_thrust_hits()
+	test_guard_editor_mirror_and_save()
 	print("\n%s" % ("ALL TESTS PASSED" if failures == 0 else "%d FAILURE(S)" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -137,7 +139,10 @@ func test_min_gap() -> void:
 
 func test_guard_selection_8() -> void:
 	print("Guards, 8 directions")
-	var arm := SwordArm.new(tuning, style, character)
+	var t := Tuning.new()
+	t.guard_directions = 8
+	t.neutral_returns_to_center = false
+	var arm := SwordArm.new(t, style, character)
 	var cases := {
 		Vector2(0, 1): "high", Vector2(1, 1): "high_right", Vector2(1, 0): "right", Vector2(1, -1): "low_right",
 		Vector2(0, -1): "low", Vector2(-1, -1): "low_left", Vector2(-1, 0): "left", Vector2(-1, 1): "high_left",
@@ -158,6 +163,21 @@ func test_guard_selection_4() -> void:
 	arm.update(Vector2(-0.9, -0.2), false, false, false, 0.5)
 	check(arm.guard_key == "low_left", "left and slightly down -> low left")
 
+func test_default_guards() -> void:
+	print("Default guard layout")
+	var arm := SwordArm.new(tuning, style, character)
+	check(arm.guard_name() == "Longpoint", "starts in Longpoint")
+	var cases := { Vector2(1, 1): "Right Ochs", Vector2(-1, 1): "Left Ochs", Vector2(1, -1): "Right Pflug", Vector2(-1, -1): "Left Pflug" }
+	for v in cases:
+		arm.update(v.normalized(), false, false, false, 0.5)
+		check(arm.guard_name() == cases[v], "stick %s -> %s" % [v, cases[v]])
+	check(arm.arms_crossed() == false, "Left Pflug: arms not crossed")
+	arm.update(Vector2(1, 1).normalized(), false, false, false, 0.5)
+	check(arm.arms_crossed(), "Right Ochs: arms crossed")
+	arm.update(Vector2.ZERO, false, false, false, 0.5)
+	check(arm.guard_name() == "Longpoint", "letting go returns to Longpoint")
+	check(arm.hands.distance_to(arm.shoulder) <= arm.reach + 0.001, "hands stay within reach")
+
 func test_toggle_point() -> void:
 	print("Point forward or back")
 	var arm := SwordArm.new(tuning, style, character)
@@ -177,9 +197,9 @@ func _cut_bout(gap_centres: float, step_first: bool) -> Array:
 		s.push(intent(1.0), 6)
 	s.push(intent(0.0, Vector2.ZERO, true))
 	s.idle(120)
-	# P2 holds a low guard, out of the way of a high cut.
+	# P2 holds Right Pflug, which leaves the line of a cut from Longpoint open.
 	var s2 := ScriptedSource.new()
-	s2.push(intent(0.0, Vector2(0, -1)), 200)
+	s2.push(intent(0.0, Vector2(1, -1).normalized()), 200)
 	run(p[0], p[1], s, s2, 200, judge)
 	free_pair(p)
 	return events
@@ -200,18 +220,19 @@ func test_cut_with_step_hits() -> void:
 	check(events.size() == 1 and events[0].begins_with("P1 cuts P2"), "a step brings the cut into distance (%s)" % ", ".join(events))
 
 func test_cut_into_guard_meets_blade() -> void:
-	print("Cut into a covering guard")
-	var p := pair(1.6)
+	print("Cut into Longpoint")
+	var p := pair(1.7)
 	var judge := Judge.new(tuning)
 	var events: Array[String] = []
 	judge.event.connect(func(t): events.append(t))
 	var s := ScriptedSource.new()
-	s.idle(30)
-	s.push(intent(0.0, Vector2.ZERO, true))
-	s.idle(120)
-	# P1 cuts from the high right, which arrives on P2's left. P2 covers with point forward, high left.
+	var ochs := Vector2(1, 1).normalized()
+	s.push(intent(0.0, ochs), 30)
+	s.push(intent(0.0, ochs, true))
+	s.push(intent(0.0, ochs), 120)
+	# P1 cuts from Right Ochs into P2's Longpoint, which holds the centre line.
 	var s2 := ScriptedSource.new()
-	s2.push(intent(0.0, Vector2(-1, 1)), 200)
+	s2.idle(200)
 	run(p[0], p[1], s, s2, 200, judge)
 	check(events.size() >= 1 and events[0] == "Blades meet", "the blades meet first (%s)" % ", ".join(events))
 	check(not events.any(func(e): return e.begins_with("P1 cuts")), "the cut does not land")
@@ -227,7 +248,35 @@ func test_thrust_hits() -> void:
 	s.push(intent(0.0, Vector2.ZERO, false, true))
 	s.idle(120)
 	var s2 := ScriptedSource.new()
-	s2.push(intent(0.0, Vector2(0, -1)), 200)
+	s2.push(intent(0.0, Vector2(1, -1).normalized()), 200)
 	run(p[0], p[1], s, s2, 200, judge)
 	check(events.size() == 1 and events[0].begins_with("P1 thrusts P2"), "P1 lands a thrust (%s)" % ", ".join(events))
 	free_pair(p)
+
+func test_guard_editor_mirror_and_save() -> void:
+	print("Guard editor")
+	var st: Dictionary = style.duplicate(true)
+	var f := Fencer.new()
+	f.setup("P1", tuning, st, weapon, Color.RED, character)
+	f.place(0.0, 1)
+	var path := "user://test_guards.json"
+	var ed := GuardEditor.new(f, st, path)
+	ed.open()
+	ed.key = "low_right"
+	ed.guard()["hands"] = [0.2, -0.35, 0.21]
+	ed.guard()["roll"] = 75
+	ed._mirror()
+	var left: Dictionary = st["guards"]["point_forward"]["low_left"]
+	check(is_equal_approx(float(left["hands"][2]), -0.21), "mirror flips the hands to the left")
+	check(is_equal_approx(float(left["roll"]), -75.0), "mirror flips the roll")
+	ed._save()
+	var saved := Content.load_json(path)
+	check(saved["guards"]["point_forward"]["low_right"]["roll"] == 75.0, "save writes the guard file")
+	ed.guard()["roll"] = 10
+	ed._revert()
+	check(ed.guard()["roll"] == 75.0, "undo restores the saved guard")
+	ed._show()
+	check(f.sword.guard_key == "low_right" and is_equal_approx(f.sword.roll, 75.0), "the fencer shows the guard being edited")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	f.free()
+

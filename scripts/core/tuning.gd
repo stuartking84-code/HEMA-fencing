@@ -5,7 +5,7 @@ extends Resource
 
 @export_group("Footwork")
 ## Distance between the feet in the fencing stance, in metres.
-@export var stance_length: float = 0.6
+@export var stance_length: float = 0.8
 ## How far an advancing or retreating step moves the fencer, in metres.
 @export var step_length: float = 0.45
 ## How far a passing step moves the new front foot past the old one, in metres.
@@ -25,13 +25,14 @@ extends Resource
 
 @export_group("Guards")
 ## 4 = high and low on each side. 8 = adds straight up, down, left and right.
-@export_enum("4:4", "8:8") var guard_directions: int = 8
+@export_enum("4:4", "8:8") var guard_directions: int = 4
 ## How far the right stick must be pushed to pick a guard (0 to 1).
 @export var guard_threshold: float = 0.5
 ## Time to move from one guard to another, in seconds.
 @export var guard_change_time: float = 0.15
-## If true, letting go of the right stick returns to the middle guard.
-@export var neutral_returns_to_center: bool = false
+## If true, letting go of the right stick returns to the centre guard (Longpoint).
+## If false, the last guard is held until the stick picks another.
+@export var neutral_returns_to_center: bool = true
 ## If true, pushing the stick right means the fencer's right side.
 ## If false, right on the stick means the side nearer the camera.
 @export var guard_stick_x_is_fencer_right: bool = true

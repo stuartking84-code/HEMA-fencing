@@ -23,11 +23,41 @@ models and physics arrive.
 | Right stick click | Switch between point-forward and point-back guards |
 | Right trigger | Cut from the current guard |
 | Right bumper | Thrust |
-| Start or Back | Reset the bout |
+| Start | Reset the bout |
+| Back | Open or close the guard editor |
 
 Player 1 is the first controller, player 2 the second. With one controller, player 2 stands in guard.
 
-Keyboard for player 1: A / D step, arrow keys guard, Q point forward or back, J cut, K thrust, R reset.
+Keyboard for player 1: A / D step, arrow keys guard, Q point forward or back, J cut, K thrust, R reset, F1 guard editor.
+
+### Guards
+
+With the right stick let go, the fencer holds Longpoint. Push it up-right for Right Ochs, up-left for
+Left Ochs, down-right for Right Pflug and down-left for Left Pflug. Both behaviours can be changed in
+the tuning file (`guard_directions`, `neutral_returns_to_center`).
+
+## Guard editor
+
+Press Back (or F1) to open it. The fencer holds the guard being edited and the camera moves round.
+
+| Control | Action |
+| --- | --- |
+| Left stick | Move the hands forward/back and up/down |
+| LB + left stick | Move the hands left/right |
+| Right stick | Aim the point |
+| Triggers | Roll the blade about its length |
+| D-pad up | Arms crossed or not |
+| D-pad left / right | Previous / next guard |
+| Right stick click | Switch between point-forward and point-back guards |
+| X | Change camera view |
+| Y | Mirror this guard onto the other side |
+| A | Save all guards to `data/styles/liechtenauer_longsword.json` |
+| B | Undo unsaved changes to this guard |
+
+Saving works when the game is run from the Godot editor. Commit or send the saved file to keep it.
+
+Keyboard: W/S/A/D hands, Z/C hands left/right, arrow keys aim, Q/E roll, X crossed, [ ] change guard,
+Tab point forward/back, V camera, M mirror, Enter save, Backspace undo, F1 leave.
 
 The readout at the top shows each fencer's guard, lead leg and footwork, the gap between the
 front feet, and whether each fencer can reach the body standing, with a step, or with a passing step.

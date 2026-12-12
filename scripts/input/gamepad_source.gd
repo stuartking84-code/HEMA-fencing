@@ -2,7 +2,7 @@ class_name GamepadSource
 extends InputSource
 ## Reads one Xbox-style controller directly by device number.
 ## Left stick: footwork. Right stick: guard. Right stick click: point forward or back.
-## Right trigger: cut. Right bumper: thrust. Start or Back: reset the bout.
+## Right trigger: cut. Right bumper: thrust. Start: reset the bout. Back: guard editor.
 
 const TRIGGER_ON := 0.55
 const TRIGGER_OFF := 0.35
@@ -30,9 +30,8 @@ func poll(_delta: float) -> Intent:
 	i.guard = Vector2(Input.get_joy_axis(device, JOY_AXIS_RIGHT_X), -Input.get_joy_axis(device, JOY_AXIS_RIGHT_Y))
 	i.toggle_point_pressed = _pressed(JOY_BUTTON_RIGHT_STICK)
 	i.thrust_pressed = _pressed(JOY_BUTTON_RIGHT_SHOULDER)
-	var start := _pressed(JOY_BUTTON_START)
-	var back := _pressed(JOY_BUTTON_BACK)
-	i.reset_pressed = start or back
+	# Back is kept for the guard editor.
+	i.reset_pressed = _pressed(JOY_BUTTON_START)
 	# The trigger is an axis, so give it a little hysteresis.
 	var t := Input.get_joy_axis(device, JOY_AXIS_TRIGGER_RIGHT)
 	if not _trigger_down and t > TRIGGER_ON:

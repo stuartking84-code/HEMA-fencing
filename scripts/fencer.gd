@@ -253,7 +253,8 @@ func update_visuals(delta: float) -> void:
 	var hint := Vector3.UP if absf(x.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
 	var y := (hint - x * x.dot(hint)).normalized()
 	var z := x.cross(y)
-	_sword_pivot.transform = Transform3D(Basis(x, y, z), sword.hands)
+	var b := Basis(x, y, z).rotated(x, deg_to_rad(sword.roll))
+	_sword_pivot.transform = Transform3D(b, sword.hands)
 
 func _update_ik() -> void:
 	var gt := global_transform
@@ -263,7 +264,11 @@ func _update_ik() -> void:
 		var key := "left" if i == 0 else "right"
 		var sh := shoulder_point(side)
 		# Elbows point down and a little outwards; knees point forwards.
-		_ik.set_target(key + "_arm", gt * (hp[i] as Vector3), gt * (sh + Vector3(-0.15, -0.5, side * 0.45)))
+		var pole := sh + Vector3(-0.15, -0.5, side * 0.45)
+		if sword.arms_crossed():
+			# Arms crossed: the right elbow rises and comes across, the left stays low.
+			pole = sh + (Vector3(0.1, 0.5, -0.6) if side > 0.0 else Vector3(-0.1, -0.5, -0.2))
+		_ik.set_target(key + "_arm", gt * (hp[i] as Vector3), gt * pole)
 		var ankle := ankle_point(i == 0)
 		var hip := Vector3(0.0, _num("hip_height", 0.95), side * 0.09)
 		_ik.set_target(key + "_leg", gt * ankle, gt * (hip + Vector3(1.0, -0.35, side * 0.15)))
