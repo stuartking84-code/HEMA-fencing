@@ -11,6 +11,11 @@ var p1: Fencer
 var p2: Fencer
 var src1: InputSource
 var src2: InputSource
+var pad1: GamepadSource
+var pad2: GamepadSource
+var last1 := Intent.new()
+var last2 := Intent.new()
+var input_label: Label
 var judge: Judge
 var camera: Camera3D
 var hud: Label
@@ -24,12 +29,23 @@ func _ready() -> void:
 	_build_world()
 	p1 = _make_fencer("P1", Color(0.78, 0.22, 0.2))
 	p2 = _make_fencer("P2", Color(0.2, 0.36, 0.8))
-	src1 = CombinedSource.new([GamepadSource.new(0), KeyboardSource.new()] as Array[InputSource])
-	src2 = GamepadSource.new(1)
+	pad1 = GamepadSource.new(-1)
+	pad2 = GamepadSource.new(-1)
+	src1 = CombinedSource.new([pad1, KeyboardSource.new()] as Array[InputSource])
+	src2 = pad2
+	_assign_controllers()
+	Input.joy_connection_changed.connect(func(_d, _c): _assign_controllers())
 	judge = Judge.new(tuning)
 	judge.event.connect(_on_event)
 	_build_hud()
 	reset_bout()
+
+## The first connected controller is player 1, the second is player 2,
+## whatever device numbers the system gives them.
+func _assign_controllers() -> void:
+	var pads := Input.get_connected_joypads()
+	pad1.device = pads[0] if pads.size() > 0 else -1
+	pad2.device = pads[1] if pads.size() > 1 else -1
 
 func _make_fencer(n: String, c: Color) -> Fencer:
 	var f := Fencer.new()
@@ -48,6 +64,8 @@ func reset_bout() -> void:
 func _physics_process(delta: float) -> void:
 	var i1 := src1.poll(delta)
 	var i2 := src2.poll(delta)
+	last1 = i1
+	last2 = i2
 	if i1.reset_pressed or i2.reset_pressed:
 		reset_bout()
 	p1.tick(i1, delta, p2)
@@ -127,6 +145,17 @@ func _build_hud() -> void:
 	log_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	log_label.add_theme_constant_override("outline_size", 6)
 	layer.add_child(log_label)
+	input_label = Label.new()
+	input_label.anchor_left = 1.0
+	input_label.anchor_right = 1.0
+	input_label.offset_left = -560
+	input_label.offset_top = 12
+	input_label.offset_right = -16
+	input_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	input_label.add_theme_font_size_override("font_size", 16)
+	input_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	input_label.add_theme_constant_override("outline_size", 6)
+	layer.add_child(input_label)
 
 func _fencer_line(f: Fencer) -> String:
 	var lead := "left" if f.footwork.lead_left else "right"
@@ -157,6 +186,25 @@ func _update_hud() -> void:
 	hud.text = "%s\n%s\n\nFront foot to front foot: %.2f m\nP1 %s\nP2 %s" % [
 		_fencer_line(p1), _fencer_line(p2), gap, reach_needed(p1, p2), reach_needed(p2, p1)]
 	log_label.text = "\n".join(_events)
+	input_label.text = _input_text()
+
+## Shows which controllers Godot can see and what each player is pressing.
+func _input_text() -> String:
+	var lines: Array[String] = []
+	var pads := Input.get_connected_joypads()
+	if pads.is_empty():
+		lines.append("No controller detected. Keyboard works for P1.")
+	for d in pads:
+		var who := "P1" if d == pad1.device else ("P2" if d == pad2.device else "unused")
+		lines.append("Controller %d (%s): %s" % [d, who, Input.get_joy_name(d)])
+	lines.append("")
+	lines.append(_intent_text("P1", last1, pad1.device))
+	lines.append(_intent_text("P2", last2, pad2.device))
+	return "\n".join(lines)
+
+func _intent_text(who: String, i: Intent, device: int) -> String:
+	var trig := Input.get_joy_axis(device, JOY_AXIS_TRIGGER_RIGHT) if device >= 0 else 0.0
+	return "%s  move %+.2f  guard (%+.2f, %+.2f)  trigger %.2f" % [who, i.move_x, i.guard.x, i.guard.y, trig]
 
 func _on_event(text: String) -> void:
 	_events.append(text)

@@ -7,6 +7,7 @@ extends InputSource
 const TRIGGER_ON := 0.55
 const TRIGGER_OFF := 0.35
 
+## Godot's device number, or -1 when no controller is assigned.
 var device: int
 var _trigger_down := false
 var _prev := {}
@@ -22,6 +23,8 @@ func _pressed(button: JoyButton) -> bool:
 
 func poll(_delta: float) -> Intent:
 	var i := Intent.new()
+	if device < 0:
+		return i
 	i.move_x = Input.get_joy_axis(device, JOY_AXIS_LEFT_X)
 	# Godot reports stick up as negative y; flip so up is positive.
 	i.guard = Vector2(Input.get_joy_axis(device, JOY_AXIS_RIGHT_X), -Input.get_joy_axis(device, JOY_AXIS_RIGHT_Y))
