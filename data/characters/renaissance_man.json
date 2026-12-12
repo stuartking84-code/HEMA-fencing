@@ -17,7 +17,39 @@
     "left_foot": "mixamorig_LeftFoot",
     "right_thigh": "mixamorig_RightUpLeg",
     "right_shin": "mixamorig_RightLeg",
-    "right_foot": "mixamorig_RightFoot"
+    "right_foot": "mixamorig_RightFoot",
+    "left_middle_finger": "mixamorig_LeftHandMiddle1",
+    "left_thumb": "mixamorig_LeftHandThumb1",
+    "left_fingers": [
+      "mixamorig_LeftHandIndex1",
+      "mixamorig_LeftHandIndex2",
+      "mixamorig_LeftHandIndex3",
+      "mixamorig_LeftHandMiddle1",
+      "mixamorig_LeftHandMiddle2",
+      "mixamorig_LeftHandMiddle3",
+      "mixamorig_LeftHandRing1",
+      "mixamorig_LeftHandRing2",
+      "mixamorig_LeftHandRing3",
+      "mixamorig_LeftHandPinky1",
+      "mixamorig_LeftHandPinky2",
+      "mixamorig_LeftHandPinky3"
+    ],
+    "right_middle_finger": "mixamorig_RightHandMiddle1",
+    "right_thumb": "mixamorig_RightHandThumb1",
+    "right_fingers": [
+      "mixamorig_RightHandIndex1",
+      "mixamorig_RightHandIndex2",
+      "mixamorig_RightHandIndex3",
+      "mixamorig_RightHandMiddle1",
+      "mixamorig_RightHandMiddle2",
+      "mixamorig_RightHandMiddle3",
+      "mixamorig_RightHandRing1",
+      "mixamorig_RightHandRing2",
+      "mixamorig_RightHandRing3",
+      "mixamorig_RightHandPinky1",
+      "mixamorig_RightHandPinky2",
+      "mixamorig_RightHandPinky3"
+    ]
   },
   "shoulder_centre": [
     0.0,
@@ -66,5 +98,8 @@
         0.34
       ]
     }
-  }
+  },
+  "palm_length": 0.067,
+  "finger_curl": 1.2,
+  "torso_radius": 0.13
 }

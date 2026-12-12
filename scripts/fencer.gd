@@ -98,6 +98,8 @@ func _build_model() -> void:
 	for side in ["left", "right"]:
 		_ik.add_chain(side + "_arm", b[side + "_upper_arm"], b[side + "_forearm"], b[side + "_hand"])
 		_ik.add_chain(side + "_leg", b[side + "_thigh"], b[side + "_shin"], b[side + "_foot"])
+		if b.has(side + "_fingers"):
+			_ik.add_hand(side + "_arm", b[side + "_middle_finger"], b[side + "_thumb"], b[side + "_fingers"])
 	for part in _meshes:
 		(_meshes[part] as Node3D).visible = tuning.show_hit_boxes
 
@@ -259,6 +261,11 @@ func update_visuals(delta: float) -> void:
 func _update_ik() -> void:
 	var gt := global_transform
 	var hp := hand_points()
+	var blade := (gt.basis * sword.point).normalized()
+	var palm := _num("palm_length", 0.07)
+	# The torso as a capsule the elbows keep out of.
+	var torso_r := _num("torso_radius", 0.13)
+	_ik.avoid = [[gt * Vector3(0.0, _num("hip_height", 0.9) + 0.05, 0.0), gt * (sword.shoulder + Vector3(0.0, -0.08, 0.0)), torso_r]]
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var key := "left" if i == 0 else "right"
@@ -268,7 +275,16 @@ func _update_ik() -> void:
 		if sword.arms_crossed():
 			# Arms crossed: the right elbow rises and comes across, the left stays low.
 			pole = sh + (Vector3(0.1, 0.5, -0.6) if side > 0.0 else Vector3(-0.1, -0.5, -0.2))
-		_ik.set_target(key + "_arm", gt * (hp[i] as Vector3), gt * pole)
+		# Fingers wrap the grip from the side away from the shoulder; the wrist sits a palm back.
+		var grip: Vector3 = gt * (hp[i] as Vector3)
+		var out := grip - gt * sh
+		var fingers := (out - blade * out.dot(blade)).normalized()
+		if fingers.length() < 0.5:
+			fingers = (gt.basis * Vector3.DOWN)
+		# The thumb runs along the grip towards the point (right hand) or the pommel (left hand).
+		var thumb := blade if side > 0.0 else -blade
+		_ik.set_target(key + "_arm", grip - fingers * palm * 0.6, gt * pole)
+		_ik.set_hand(key + "_arm", fingers, thumb, _num("finger_curl", 1.2))
 		var ankle := ankle_point(i == 0)
 		var hip := Vector3(0.0, _num("hip_height", 0.95), side * 0.09)
 		_ik.set_target(key + "_leg", gt * ankle, gt * (hip + Vector3(1.0, -0.35, side * 0.15)))

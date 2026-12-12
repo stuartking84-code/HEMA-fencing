@@ -10,6 +10,16 @@ class Chain:
 	var target := Vector3.ZERO
 	var pole := Vector3.ZERO
 	var active := false
+	# Optional hand orientation: which way the fingers and the thumb should point (world space).
+	var finger_bone := -1
+	var thumb_bone := -1
+	var finger_dir := Vector3.ZERO
+	var thumb_dir := Vector3.ZERO
+	var curl_bones: Array[int] = []
+	var curl := 0.0
+
+## Bodies the elbows and knees must stay out of: capsules as [a, b, radius] in world space.
+var avoid: Array = []
 
 var chains := {}
 
@@ -24,6 +34,26 @@ func add_chain(key: String, upper: String, lower: String, end: String) -> void:
 		return
 	chains[key] = c
 
+## Lets a hand be turned to hold a grip, and its fingers curled round it.
+func add_hand(key: String, finger: String, thumb: String, curl_bones: Array) -> void:
+	var c: Chain = chains.get(key)
+	if c == null:
+		return
+	var sk := get_skeleton()
+	c.finger_bone = sk.find_bone(finger)
+	c.thumb_bone = sk.find_bone(thumb)
+	for n in curl_bones:
+		var i := sk.find_bone(n)
+		if i >= 0:
+			c.curl_bones.append(i)
+
+func set_hand(key: String, finger_dir: Vector3, thumb_dir: Vector3, curl: float) -> void:
+	var c: Chain = chains.get(key)
+	if c:
+		c.finger_dir = finger_dir
+		c.thumb_dir = thumb_dir
+		c.curl = curl
+
 func set_target(key: String, target: Vector3, pole: Vector3) -> void:
 	var c: Chain = chains.get(key)
 	if c:
@@ -36,12 +66,17 @@ func _process_modification() -> void:
 	if sk == null:
 		return
 	var to_skel := sk.global_transform.affine_inverse()
+	var caps := []
+	for cap in avoid:
+		caps.append([to_skel * (cap[0] as Vector3), to_skel * (cap[1] as Vector3), float(cap[2]) / sk.global_transform.basis.get_scale().x])
 	for key in chains:
 		var c: Chain = chains[key]
 		if c.active:
-			_solve(sk, c, to_skel * c.target, to_skel * c.pole)
+			_solve(sk, c, to_skel * c.target, to_skel * c.pole, caps)
+			if c.finger_bone >= 0 and c.finger_dir != Vector3.ZERO:
+				_orient_hand(sk, c, to_skel.basis * c.finger_dir, to_skel.basis * c.thumb_dir)
 
-func _solve(sk: Skeleton3D, c: Chain, target: Vector3, pole: Vector3) -> void:
+func _solve(sk: Skeleton3D, c: Chain, target: Vector3, pole: Vector3, caps: Array = []) -> void:
 	var gu := sk.get_bone_global_pose(c.upper)
 	var gl := sk.get_bone_global_pose(c.lower)
 	var ge := sk.get_bone_global_pose(c.end)
@@ -61,6 +96,17 @@ func _solve(sk: Skeleton3D, c: Chain, target: Vector3, pole: Vector3) -> void:
 		bend = Vector3.FORWARD - dir * dir.dot(Vector3.FORWARD)
 	bend = bend.normalized()
 	var joint := a + dir * (l1 * cos_a) + bend * (l1 * sin_a)
+	# Keep the elbow or knee out of the body: turn the bend round the limb until it is clear.
+	if _inside(joint, caps):
+		for step in range(1, 12):
+			for sgn in [1.0, -1.0]:
+				var b2 := bend.rotated(dir, sgn * step * PI / 12.0)
+				var j2 := a + dir * (l1 * cos_a) + b2 * (l1 * sin_a)
+				if not _inside(j2, caps):
+					joint = j2
+					break
+			if not _inside(joint, caps):
+				break
 	# Swing the upper bone so its child lands on the joint.
 	var local_l := gu.affine_inverse() * gl
 	var local_e := gl.affine_inverse() * ge
@@ -74,6 +120,38 @@ func _solve(sk: Skeleton3D, c: Chain, target: Vector3, pole: Vector3) -> void:
 	sk.set_bone_global_pose(c.upper, new_gu)
 	sk.set_bone_global_pose(c.lower, new_gl)
 	sk.set_bone_global_pose(c.end, new_gl * local_e)
+
+static func _inside(p: Vector3, caps: Array) -> bool:
+	for cap in caps:
+		var q := Geometry3D.get_closest_point_to_segment(p, cap[0], cap[1])
+		if p.distance_to(q) < float(cap[2]):
+			return true
+	return false
+
+## Turns the hand so the fingers wrap the grip and the thumb runs along it, then curls the fingers.
+func _orient_hand(sk: Skeleton3D, c: Chain, finger_dir: Vector3, thumb_dir: Vector3) -> void:
+	var gh := sk.get_bone_global_pose(c.end)
+	var gf := sk.get_bone_global_pose(c.finger_bone)
+	var gt := sk.get_bone_global_pose(c.thumb_bone)
+	var from := _frame(gf.origin - gh.origin, gt.origin - gh.origin)
+	var to := _frame(finger_dir, thumb_dir)
+	if from == Basis() or to == Basis():
+		return
+	var r := to * from.transposed()
+	sk.set_bone_global_pose(c.end, Transform3D(r * gh.basis, gh.origin))
+	for i in c.curl_bones:
+		var rest := sk.get_bone_rest(i).basis.get_rotation_quaternion()
+		sk.set_bone_pose_rotation(i, rest * Quaternion(Vector3.RIGHT, c.curl))
+
+static func _frame(a: Vector3, b: Vector3) -> Basis:
+	if a.length() < 0.0001 or b.length() < 0.0001:
+		return Basis()
+	var x := a.normalized()
+	var z := x.cross(b).normalized()
+	if z.length() < 0.5:
+		return Basis()
+	var y := z.cross(x)
+	return Basis(x, y, z)
 
 static func _arc(from: Vector3, to: Vector3) -> Quaternion:
 	if from.dot(to) > 0.99999:
