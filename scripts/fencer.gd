@@ -83,7 +83,7 @@ func _build_model() -> void:
 		return
 	var model := scene.instantiate() as Node3D
 	model.name = "Model"
-	model.scale = Vector3.ONE * _num("height", 1.78)
+	model.scale = Vector3.ONE * _num("model_scale", 1.0)
 	# The model faces +Z; the fencer faces +X.
 	model.rotation = Vector3(0.0, PI * 0.5, 0.0)
 	model.position = Vector3(0.0, -_num("crouch", 0.0), 0.0)
@@ -98,8 +98,10 @@ func _build_model() -> void:
 	for side in ["left", "right"]:
 		_ik.add_chain(side + "_arm", b[side + "_upper_arm"], b[side + "_forearm"], b[side + "_hand"])
 		_ik.add_chain(side + "_leg", b[side + "_thigh"], b[side + "_shin"], b[side + "_foot"])
-		if b.has(side + "_fingers"):
-			_ik.add_hand(side + "_arm", b[side + "_middle_finger"], b[side + "_thumb"], b[side + "_fingers"])
+		# Rest pose: palms down, so the thumbs point forwards (+Z in the model).
+		_ik.add_hand(side + "_arm", Vector3(0.0, 0.0, 1.0))
+	if b.has("hips"):
+		_ik.set_body_bones(b["hips"], b.get("spine", ""), b.get("neck", ""))
 	for part in _meshes:
 		(_meshes[part] as Node3D).visible = tuning.show_hit_boxes
 
@@ -138,14 +140,42 @@ func _box(part: String, centre: Vector3, size: Vector3) -> Array:
 		return [Transform3D(Basis(), _vec(hb[part]["centre"])), _vec(hb[part]["size"])]
 	return [Transform3D(Basis(), centre), size]
 
+static func turn(deg: Vector3) -> Basis:
+	return Basis.from_euler(Vector3(deg_to_rad(deg.x), deg_to_rad(deg.y), deg_to_rad(deg.z)))
+
+func _hips_offset() -> Vector3:
+	return sword.body["hips"]
+
+## Where the upper body sits: hips shifted, then the torso turned about the bottom of the spine.
+func torso_transform() -> Transform3D:
+	var pivot := Vector3(0.0, _num("spine_height", 0.92), 0.0) + _hips_offset()
+	var r := turn(sword.body["torso"])
+	return Transform3D(Basis(), pivot) * Transform3D(r, Vector3.ZERO) * Transform3D(Basis(), -Vector3(0.0, _num("spine_height", 0.92), 0.0))
+
+## The head turns on top of the torso, about the neck.
+func head_transform() -> Transform3D:
+	var neck := Vector3(0.0, _num("neck_height", 1.32), 0.0)
+	return torso_transform() * Transform3D(Basis(), neck) * Transform3D(turn(sword.body["head"]), Vector3.ZERO) * Transform3D(Basis(), -neck)
+
 func shoulder_point(side: float) -> Vector3:
 	var c: Vector3 = sword.shoulder
-	return c + Vector3(0.0, 0.0, side * _num("shoulder_half_width", 0.19))
+	return torso_transform() * (c + Vector3(0.0, 0.0, side * _num("shoulder_half_width", 0.19)))
+
+func hip_point(side: float) -> Vector3:
+	return Vector3(0.0, _num("hip_height", 0.95), side * 0.09) + _hips_offset()
 
 func ankle_point(is_left: bool) -> Vector3:
 	var x := footwork.left_x if is_left else footwork.right_x
 	var spread := _num("foot_spread", 0.12)
-	return Vector3(_local_fwd(x), _num("ankle_height", 0.04) + footwork.foot_lift(is_left), -spread if is_left else spread)
+	var shift: Vector3 = sword.body["foot_left" if is_left else "foot_right"]
+	return Vector3(_local_fwd(x), _num("ankle_height", 0.04) + footwork.foot_lift(is_left), -spread if is_left else spread) + shift
+
+## Which way an elbow or knee points (a direction in the fencer's space).
+func elbow_dir(side: float) -> Vector3:
+	return sword.body["elbow_left" if side < 0.0 else "elbow_right"]
+
+func knee_dir(side: float) -> Vector3:
+	return sword.body["knee_left" if side < 0.0 else "knee_right"]
 
 ## Where each wrist goes: right hand nearer the cross, left hand nearer the pommel.
 func hand_points() -> Array:
@@ -155,16 +185,18 @@ func _layout() -> Dictionary:
 	var parts := {}
 	var lf := ankle_point(true)
 	var rf := ankle_point(false)
-	var hip_y := _num("hip_height", 0.95)
-	var hip_l := Vector3(0.0, hip_y, -0.09)
-	var hip_r := Vector3(0.0, hip_y, 0.09)
+	var hip_l := hip_point(-1.0)
+	var hip_r := hip_point(1.0)
 	parts["left_leg"] = _limb(hip_l, lf, 0.14)
 	parts["right_leg"] = _limb(hip_r, rf, 0.14)
 	parts["left_foot"] = [Transform3D(Basis(), lf + Vector3(0.05, -lf.y + 0.04, 0)), Vector3(0.24, 0.08, 0.1)]
 	parts["right_foot"] = [Transform3D(Basis(), rf + Vector3(0.05, -rf.y + 0.04, 0)), Vector3(0.24, 0.08, 0.1)]
 	parts["hips"] = _box("hips", Vector3(0.0, 1.0, 0.0), Vector3(0.22, 0.18, 0.36))
+	(parts["hips"] as Array)[0] = Transform3D(Basis(), _hips_offset()) * ((parts["hips"] as Array)[0] as Transform3D)
 	parts["torso"] = _box("torso", Vector3(0.02, 1.33, 0.0), Vector3(0.24, 0.5, 0.4))
+	(parts["torso"] as Array)[0] = torso_transform() * ((parts["torso"] as Array)[0] as Transform3D)
 	parts["head"] = _box("head", Vector3(0.04, 1.72, 0.0), Vector3(0.2, 0.24, 0.2))
+	(parts["head"] as Array)[0] = head_transform() * ((parts["head"] as Array)[0] as Transform3D)
 	var hp := hand_points()
 	var left_hand: Vector3 = hp[0]
 	var right_hand: Vector3 = hp[1]
@@ -179,16 +211,50 @@ func _layout() -> Dictionary:
 	return parts
 
 func _elbow(shoulder: Vector3, hand: Vector3, side: float) -> Vector3:
-	var upper := _num("arm_length", 0.6) * 0.5
-	var fore := upper
-	var d := hand - shoulder
-	var dist := clampf(d.length(), 0.01, upper + fore - 0.001)
-	var a := (dist * dist + upper * upper - fore * fore) / (2.0 * dist)
-	var h := sqrt(maxf(upper * upper - a * a, 0.0))
+	var upper := _num("upper_arm_length", _num("arm_length", 0.6) * 0.5)
+	var fore := _num("forearm_length", _num("arm_length", 0.6) * 0.5)
+	return _joint(shoulder, hand, upper, fore, elbow_dir(side))
+
+## Where the middle joint of a two-part limb sits, bending towards pole_dir.
+static func _joint(a: Vector3, b: Vector3, l1: float, l2: float, pole_dir: Vector3) -> Vector3:
+	var d := b - a
+	var dist := clampf(d.length(), 0.01, l1 + l2 - 0.001)
+	var x := (dist * dist + l1 * l1 - l2 * l2) / (2.0 * dist)
+	var h := sqrt(maxf(l1 * l1 - x * x, 0.0))
 	var dir := d.normalized()
-	# Elbows bend down and slightly outwards.
-	var bend := (Vector3(0, -1, side * 0.6) - dir * dir.dot(Vector3(0, -1, side * 0.6))).normalized()
-	return shoulder + dir * a + bend * h
+	var bend := pole_dir - dir * dir.dot(pole_dir)
+	bend = bend.normalized() if bend.length() > 0.001 else Vector3.DOWN
+	return a + dir * x + bend * h
+
+## The main points of the body and sword, in the fencer's own space. The Pose Studio uses
+## these to know which part is under the mouse.
+func joints() -> Dictionary:
+	var j := {}
+	var hp := hand_points()
+	var thigh := _num("thigh_length", 0.42)
+	var shin := _num("shin_length", 0.44)
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var k := "left" if i == 0 else "right"
+		var sh := shoulder_point(side)
+		j[k + "_shoulder"] = sh
+		j[k + "_hand"] = hp[i]
+		j[k + "_elbow"] = _elbow(sh, hp[i], side)
+		var hip := hip_point(side)
+		var ank := ankle_point(i == 0)
+		j[k + "_hip"] = hip
+		j[k + "_knee"] = _joint(hip, ank, thigh, shin, knee_dir(side))
+		j[k + "_ankle"] = ank
+		j[k + "_toe"] = Vector3(ank.x + 0.17, 0.03, ank.z)
+	var tx := torso_transform()
+	j["pelvis"] = Vector3(0.0, _num("hip_height", 0.9), 0.0) + _hips_offset()
+	j["chest"] = tx * Vector3(0.0, _num("spine_height", 0.92) + 0.3, 0.0)
+	j["neck"] = tx * Vector3(0.0, _num("neck_height", 1.32), 0.0)
+	j["head"] = head_transform() * Vector3(0.03, _num("neck_height", 1.32) + 0.22, 0.0)
+	j["pommel"] = sword.hands - sword.point * 0.22
+	j["cross"] = sword.hands + sword.point * 0.12
+	j["tip"] = sword.hands + sword.point * float(weapon["grip_to_tip"])
+	return j
 
 func _limb(a: Vector3, b: Vector3, thick: float) -> Array:
 	var mid := (a + b) * 0.5
@@ -263,18 +329,18 @@ func _update_ik() -> void:
 	var hp := hand_points()
 	var blade := (gt.basis * sword.point).normalized()
 	var palm := _num("palm_length", 0.07)
+	_ik.hips_offset = gt.basis * _hips_offset()
+	_ik.torso_turn = gt.basis.orthonormalized() * turn(sword.body["torso"]) * gt.basis.orthonormalized().inverse()
+	_ik.head_turn = gt.basis.orthonormalized() * turn(sword.body["head"]) * gt.basis.orthonormalized().inverse()
 	# The torso as a capsule the elbows keep out of.
 	var torso_r := _num("torso_radius", 0.13)
-	_ik.avoid = [[gt * Vector3(0.0, _num("hip_height", 0.9) + 0.05, 0.0), gt * (sword.shoulder + Vector3(0.0, -0.08, 0.0)), torso_r]]
+	var tx := torso_transform()
+	_ik.avoid = [[gt * (tx * Vector3(0.0, _num("hip_height", 0.9) + 0.05, 0.0)), gt * (tx * (sword.shoulder + Vector3(0.0, -0.08, 0.0))), torso_r]]
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var key := "left" if i == 0 else "right"
 		var sh := shoulder_point(side)
-		# Elbows point down and a little outwards; knees point forwards.
-		var pole := sh + Vector3(-0.15, -0.5, side * 0.45)
-		if sword.arms_crossed():
-			# Arms crossed: the right elbow rises and comes across, the left stays low.
-			pole = sh + (Vector3(0.1, 0.5, -0.6) if side > 0.0 else Vector3(-0.1, -0.5, -0.2))
+		var pole := sh + elbow_dir(side) * 0.5
 		# Fingers wrap the grip from the side away from the shoulder; the wrist sits a palm back.
 		var grip: Vector3 = gt * (hp[i] as Vector3)
 		var out := grip - gt * sh
@@ -284,7 +350,6 @@ func _update_ik() -> void:
 		# The thumb runs along the grip towards the point (right hand) or the pommel (left hand).
 		var thumb := blade if side > 0.0 else -blade
 		_ik.set_target(key + "_arm", grip - fingers * palm * 0.6, gt * pole)
-		_ik.set_hand(key + "_arm", fingers, thumb, _num("finger_curl", 1.2))
-		var ankle := ankle_point(i == 0)
-		var hip := Vector3(0.0, _num("hip_height", 0.95), side * 0.09)
-		_ik.set_target(key + "_leg", gt * ankle, gt * (hip + Vector3(1.0, -0.35, side * 0.15)))
+		_ik.set_hand(key + "_arm", fingers, thumb)
+		var hip := hip_point(side)
+		_ik.set_target(key + "_leg", gt * ankle_point(i == 0), gt * (hip + knee_dir(side)))

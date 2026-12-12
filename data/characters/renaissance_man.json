@@ -1,9 +1,9 @@
 {
   "id": "renaissance_man",
   "name": "Renaissance fencer",
-  "model": "res://assets/characters/fencer.glb",
-  "_comment": "The source model is 1 unit tall, faces +Z and uses a Mixamo skeleton. Lengths below are in metres after scaling.",
-  "height": 1.78,
+  "model": "res://assets/characters/fencer_simple.glb",
+  "_comment": "Simplified fencer (tools/build_simple_fencer.py): already in metres, faces +Z, one bone per hand and foot. Lengths below are in metres.",
+  "model_scale": 1.0,
   "crouch": 0.18,
   "bones": {
     "left_upper_arm": "mixamorig_LeftArm",
@@ -18,38 +18,9 @@
     "right_thigh": "mixamorig_RightUpLeg",
     "right_shin": "mixamorig_RightLeg",
     "right_foot": "mixamorig_RightFoot",
-    "left_middle_finger": "mixamorig_LeftHandMiddle1",
-    "left_thumb": "mixamorig_LeftHandThumb1",
-    "left_fingers": [
-      "mixamorig_LeftHandIndex1",
-      "mixamorig_LeftHandIndex2",
-      "mixamorig_LeftHandIndex3",
-      "mixamorig_LeftHandMiddle1",
-      "mixamorig_LeftHandMiddle2",
-      "mixamorig_LeftHandMiddle3",
-      "mixamorig_LeftHandRing1",
-      "mixamorig_LeftHandRing2",
-      "mixamorig_LeftHandRing3",
-      "mixamorig_LeftHandPinky1",
-      "mixamorig_LeftHandPinky2",
-      "mixamorig_LeftHandPinky3"
-    ],
-    "right_middle_finger": "mixamorig_RightHandMiddle1",
-    "right_thumb": "mixamorig_RightHandThumb1",
-    "right_fingers": [
-      "mixamorig_RightHandIndex1",
-      "mixamorig_RightHandIndex2",
-      "mixamorig_RightHandIndex3",
-      "mixamorig_RightHandMiddle1",
-      "mixamorig_RightHandMiddle2",
-      "mixamorig_RightHandMiddle3",
-      "mixamorig_RightHandRing1",
-      "mixamorig_RightHandRing2",
-      "mixamorig_RightHandRing3",
-      "mixamorig_RightHandPinky1",
-      "mixamorig_RightHandPinky2",
-      "mixamorig_RightHandPinky3"
-    ]
+    "hips": "mixamorig_Hips",
+    "spine": "mixamorig_Spine",
+    "neck": "mixamorig_Neck"
   },
   "shoulder_centre": [
     0.0,
@@ -57,10 +28,18 @@
     0.0
   ],
   "shoulder_half_width": 0.14,
-  "arm_length": 0.42,
+  "arm_length": 0.58,
+  "upper_arm_length": 0.31,
+  "forearm_length": 0.27,
+  "thigh_length": 0.42,
+  "shin_length": 0.44,
   "hip_height": 0.86,
+  "spine_height": 0.92,
+  "neck_height": 1.32,
   "ankle_height": 0.135,
   "foot_spread": 0.17,
+  "palm_length": 0.08,
+  "torso_radius": 0.13,
   "hit_boxes": {
     "head": {
       "centre": [
@@ -98,8 +77,5 @@
         0.34
       ]
     }
-  },
-  "palm_length": 0.067,
-  "finger_curl": 1.2,
-  "torso_radius": 0.13
+  }
 }

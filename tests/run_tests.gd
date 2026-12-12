@@ -30,6 +30,10 @@ func _initialize() -> void:
 	test_cut_into_guard_meets_blade()
 	test_thrust_hits()
 	test_guard_editor_mirror_and_save()
+	test_body_pose_moves_the_body()
+	test_pose_library()
+	test_animation_keys()
+	await test_pose_studio_drags()
 	print("\n%s" % ("ALL TESTS PASSED" if failures == 0 else "%d FAILURE(S)" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -280,3 +284,119 @@ func test_guard_editor_mirror_and_save() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	f.free()
 
+
+func test_body_pose_moves_the_body() -> void:
+	print("Whole-body poses")
+	var st: Dictionary = style.duplicate(true)
+	var f := Fencer.new()
+	f.setup("P1", tuning, st, weapon, Color.RED, character)
+	f.place(0.0, 1)
+	var g: Dictionary = st["guards"]["point_forward"]["center"].duplicate(true)
+	f.sword.show_pose(g)
+	var sh0 := f.shoulder_point(1.0)
+	var lf0 := f.ankle_point(true)
+	g["torso"] = [0, 0, -20]
+	g["hips"] = [0, -0.1, 0]
+	g["foot_left"] = [-0.1, 0, -0.05]
+	g["elbow_right"] = [0, 1, 0]
+	f.sword.show_pose(g)
+	var sh1 := f.shoulder_point(1.0)
+	check(sh1.x > sh0.x + 0.05, "leaning the torso forward brings the shoulders forward")
+	check(sh1.y < sh0.y - 0.1, "lowering the hips lowers the shoulders")
+	check(f.ankle_point(true).distance_to(lf0 + Vector3(-0.1, 0, -0.05)) < 0.001, "a foot offset moves the foot")
+	var j := f.joints()
+	check((j["right_elbow"] as Vector3).y > (j["right_shoulder"] as Vector3).y - 0.05, "the elbow goes where it is told to point")
+	var boxes := f.hit_boxes()
+	var torso_box: Dictionary = boxes.filter(func(b): return b["name"] == "torso")[0]
+	check((torso_box["transform"] as Transform3D).origin.y < 1.0, "the torso hit box follows the body")
+	f.free()
+
+func test_pose_library() -> void:
+	print("Pose library")
+	var st: Dictionary = style.duplicate(true)
+	var lib := PoseLibrary.new(st, "user://test_poses.json")
+	var longpoint := { "kind": "guard", "mode": "point_forward", "key": "center" }
+	var ref := lib.new_pose(lib.get_pose(longpoint), "Zornhut test")
+	check(lib.has(ref) and lib.display_name(ref) == "Zornhut test", "new pose is made with its name")
+	var copy := lib.duplicate_pose(ref)
+	check(copy["key"] != ref["key"] and lib.display_name(copy) == "Zornhut test copy", "duplicate makes a separate copy")
+	lib.rename(copy, "Vom Tag")
+	check(lib.display_name(copy) == "Vom Tag", "rename")
+	check(not lib.delete(longpoint), "guards cannot be deleted")
+	check(lib.delete(copy) and not lib.has(copy), "own poses can be deleted")
+	var p := lib.get_pose(ref)
+	p["hands"] = [0.3, 0.1, 0.2]
+	p["roll"] = 40.0
+	p["torso"] = [5, 10, -8]
+	p["elbow_left"] = [0, -1, -0.3]
+	var before := PoseLibrary.complete(p)
+	PoseLibrary.mirror(p)
+	check(is_equal_approx(float(p["hands"][2]), -0.2) and is_equal_approx(float(p["roll"]), -40.0), "mirror flips the sword")
+	check(is_equal_approx(float(p["elbow_right"][2]), 0.3) and is_equal_approx(float(p["torso"][1]), -10.0), "mirror swaps elbows and twist")
+	PoseLibrary.mirror(p)
+	check(JSON.stringify(PoseLibrary.complete(p)) == JSON.stringify(before), "mirroring twice gives the pose back")
+	var ochs := { "kind": "guard", "mode": "point_forward", "key": "high_right" }
+	var other := lib.mirror_to_other_side(ochs)
+	check(other.get("key", "") == "high_left" and lib.display_name(other) == "Left Ochs", "copy to other side keeps the other guard's name")
+	check(lib.save(), "save")
+	var saved := Content.load_json(lib.path)
+	check(saved["poses"].has(ref["key"]), "saved file holds the new pose")
+	lib.get_pose(ref)["roll"] = 99.0
+	lib.reload()
+	check(is_equal_approx(float(lib.get_pose(ref)["roll"]), 40.0), "revert reads the saved file again")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(lib.path))
+
+func test_animation_keys() -> void:
+	print("Animations")
+	var st: Dictionary = style.duplicate(true)
+	var lib := PoseLibrary.new(st, "user://test_anim.json")
+	var a := lib.get_pose({ "kind": "guard", "mode": "point_forward", "key": "high_right" })
+	var b := lib.get_pose({ "kind": "guard", "mode": "point_forward", "key": "center" })
+	var id := lib.new_animation("Zornhau")
+	check(lib.add_key(id, 0.5, b) == 0, "first key")
+	check(lib.add_key(id, 0.0, a) == 0, "an earlier key goes first")
+	check(lib.duration(id) == 0.5, "duration is the last key's time")
+	var mid := lib.sample(id, 0.25)
+	var ha: Array = a["hands"]
+	var hb: Array = b["hands"]
+	check(is_equal_approx(float(mid["hands"][0]), (float(ha[0]) + float(hb[0])) * 0.5), "half way between keys is half way between poses")
+	check(is_equal_approx(float(lib.sample(id, 9.0)["roll"]), float(b.get("roll", 0.0))), "after the end it holds the last key")
+	var i := lib.set_key_time(id, 0, 0.8)
+	check(i == 1 and lib.duration(id) == 0.8, "moving a key in time re-orders the keys")
+	lib.delete_key(id, 0)
+	check(lib.keys(id).size() == 1, "delete key")
+	check(lib.delete_animation(id), "delete animation")
+
+func test_pose_studio_drags() -> void:
+	print("Pose Studio")
+	var studio: Node3D = (load("res://tools/pose_studio.tscn") as PackedScene).instantiate()
+	root.add_child(studio)
+	await process_frame
+	await process_frame
+	studio.library.path = "user://test_studio.json"
+	studio.select_pose({ "kind": "pose", "key": studio.library.new_pose(studio.current, "Drag test")["key"] })
+	var ids: Array = studio.PARTS.map(func(p): return p[0])
+	var cam: Camera3D = studio.camera
+	var drag_part := func(part: String, by: Vector2, shift := false) -> void:
+		var j: Dictionary = studio.fencer.joints()
+		var pa: Array = studio.PARTS[ids.find(part)]
+		var at := cam.unproject_position(((j[pa[1]] as Vector3) + (j[pa[2]] as Vector3)) * 0.5)
+		studio.begin_drag(ids.find(part), at)
+		studio.drag_to(at + by, shift)
+		studio.drag = -1
+	var h0: Array = studio.current["hands"].duplicate()
+	drag_part.call("grip", Vector2(0, -60))
+	check(float(studio.current["hands"][1]) > float(h0[1]) + 0.02, "dragging the grip up raises the hands")
+	drag_part.call("torso", Vector2(60, 0))
+	check(absf(float(studio.current["torso"][2])) > 3.0, "dragging the torso leans it")
+	drag_part.call("right_forearm", Vector2(0, -80))
+	check(float(studio.current["elbow_right"][1]) > -0.4, "dragging the arm raises the elbow")
+	drag_part.call("left_foot", Vector2(-80, 0))
+	check(Vector3(studio.current["foot_left"][0], 0, studio.current["foot_left"][2]).length() > 0.02, "dragging a foot moves it")
+	drag_part.call("blade", Vector2(0, -100))
+	check(float(studio.current["point"][1]) > 0.1, "dragging the blade up raises the point")
+	var before: Array = studio.current["point"].duplicate()
+	studio.undo()
+	check(studio.current["point"] != before, "undo takes back the last drag")
+	check(studio.pick(Vector2(-500, -500)) == -1, "nothing is picked off the fencer")
+	studio.queue_free()

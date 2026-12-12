@@ -62,6 +62,31 @@ Tab point forward/back, V camera, M mirror, Enter save, Backspace undo, F1 leave
 The readout at the top shows each fencer's guard, lead leg and footwork, the gap between the
 front feet, and whether each fencer can reach the body standing, with a step, or with a passing step.
 
+## Pose Studio (mouse and keyboard)
+
+A separate tool for posing the fencer, not part of the game. In Godot, open `tools/pose_studio.tscn`
+from the FileSystem panel and press **F6** (Run Current Scene).
+
+- Pick a pose on the left. The guards are the ones the game uses; "Other poses" are your own.
+- Point at any part of the fencer: it lights up and the bar at the bottom says what dragging it does.
+  No bones are shown.
+- Left-drag to move it: the sword grip or a hand moves the hands, the blade aims the point, an arm
+  swings its elbow, the torso leans, the head tilts, the hips move, a leg points its knee, a foot slides.
+  Shift + drag twists the torso or head, or lifts a foot. Q / E (or the slider) rolls the blade.
+- Camera: right-drag (or Alt + left-drag) to orbit, middle-drag to pan, wheel to zoom, or the view buttons.
+- New, Duplicate, Delete and rename your poses. Mirror swaps left and right. Copy to other side writes
+  a mirror image of a left or right guard over the guard on the other side.
+- Animations: press New, pick a pose, set the time, press Add key, and repeat. Click a key to edit its
+  pose. Play blends from key to key.
+- Ctrl + Z undo, Ctrl + S save, Space play, H hide the help. Save writes everything to
+  `data/styles/liechtenauer_longsword.json`; the game picks up guard changes straight away.
+
+Poses store the sword (hands, point, roll) and the body: hips, torso, head, which way each elbow and
+knee points, and a shift for each foot. Animations are saved under `"animations"` in the same file.
+
+The fencer model is `assets/characters/fencer_simple.glb`, built by `tools/build_simple_fencer.py`
+from the rigged upload: real-length arms and one bone per hand and foot.
+
 ## Tuning
 
 All timings and distances are in `data/tuning.tres`. Open it in Godot and edit them in the Inspector:
@@ -80,6 +105,9 @@ step length and time, double-tap window, number of guard directions, cut and thr
 | `scripts/fencer.gd` | Turns the logic into the fencer model, its IK targets and hit boxes |
 | `scripts/visual/limb_ik.gd` | Two-bone IK that puts the hands on the grip and the feet on the floor |
 | `scripts/match.gd` | The sandbox scene: arena, camera, readout |
+| `scripts/core/pose.gd` | The body part of a pose, and blending between poses |
+| `scripts/tools/` | The Pose Studio and the pose library it edits |
+| `tools/` | The Pose Studio scene and model build scripts |
 | `tests/` | Headless tests |
 
 New weapons and traditions are new data files rather than new code.

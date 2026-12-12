@@ -25,6 +25,8 @@ var hands: Vector3
 var point: Vector3
 ## Turn of the blade about its own length, in degrees. 0 = cross horizontal.
 var roll: float = 0.0
+## The rest of the body: hips, torso, head, elbows, knees, feet (see Pose).
+var body: Dictionary = Pose.defaults()
 
 var action: Action = Action.NONE
 ## Increases with every attack, so the judge scores each attack at most once.
@@ -56,6 +58,19 @@ func snap_to_guard() -> void:
 	hands = g[0]
 	point = g[1]
 	roll = g[2]
+	body = g[3]
+	_segments = []
+	_seg_index = 0
+	action = Action.NONE
+
+## Shows any pose dictionary at once (used by the Pose Studio).
+func show_pose(g: Dictionary) -> void:
+	var h: Array = g["hands"]
+	var p: Array = g["point"]
+	hands = _within_reach(shoulder + Vector3(h[0], h[1], h[2]))
+	point = Vector3(p[0], p[1], p[2]).normalized()
+	roll = float(g.get("roll", 0.0))
+	body = Pose.body_from(g)
 	_segments = []
 	_seg_index = 0
 	action = Action.NONE
@@ -72,7 +87,7 @@ func guard_pose(p_mode: String, key: String) -> Array:
 	var g: Dictionary = style["guards"][p_mode][key]
 	var h: Array = g["hands"]
 	var p: Array = g["point"]
-	return [_within_reach(shoulder + Vector3(h[0], h[1], h[2])), Vector3(p[0], p[1], p[2]).normalized(), float(g.get("roll", 0.0))]
+	return [_within_reach(shoulder + Vector3(h[0], h[1], h[2])), Vector3(p[0], p[1], p[2]).normalized(), float(g.get("roll", 0.0)), Pose.body_from(g)]
 
 ## Keeps the grip where the arms can actually hold it.
 func _within_reach(h: Vector3) -> Vector3:
@@ -114,7 +129,7 @@ func interrupt() -> void:
 	if action == Action.NONE:
 		return
 	var g := guard_pose(mode, _end_guard if _end_guard != "" else guard_key)
-	_set_segments([_seg(tuning.cut_recovery, g[0], g[1], false, false, g[2])])
+	_set_segments([_seg(tuning.cut_recovery, g[0], g[1], false, false, g[2], g[3])])
 
 func _guard_from_stick(v: Vector2) -> String:
 	if v.length() < tuning.guard_threshold:
@@ -131,13 +146,13 @@ func _guard_from_stick(v: Vector2) -> String:
 	# Quadrants counted from the right, anticlockwise: up-right, up-left, down-left, down-right.
 	return DIRS_4[q]
 
-func _seg(dur: float, to_h: Vector3, to_p: Vector3, active: bool, from_half := false, to_r := NAN) -> Dictionary:
-	return { "dur": maxf(dur, 0.001), "to_h": to_h, "to_p": to_p.normalized(), "to_r": to_r, "active": active, "active_from_half": from_half }
+func _seg(dur: float, to_h: Vector3, to_p: Vector3, active: bool, from_half := false, to_r := NAN, to_b: Dictionary = {}) -> Dictionary:
+	return { "dur": maxf(dur, 0.001), "to_h": to_h, "to_p": to_p.normalized(), "to_r": to_r, "to_b": to_b, "active": active, "active_from_half": from_half }
 
 func _move_to_guard(key: String) -> void:
 	guard_key = key
 	var g := guard_pose(mode, key)
-	_set_segments([_seg(tuning.guard_change_time, g[0], g[1], false, false, g[2])])
+	_set_segments([_seg(tuning.guard_change_time, g[0], g[1], false, false, g[2], g[3])])
 
 func _start_cut() -> void:
 	action = Action.CUT
@@ -159,8 +174,8 @@ func _start_cut() -> void:
 	_set_segments([
 		_seg(tuning.cut_windup, windup_h, windup_p, false),
 		_seg(tuning.cut_to_strike, strike_h, strike_p, true, true),
-		_seg(tuning.cut_follow_through, end[0], end[1], true, false, end[2]),
-		_seg(tuning.cut_recovery, end[0], end[1], false, false, end[2]),
+		_seg(tuning.cut_follow_through, end[0], end[1], true, false, end[2], end[3]),
+		_seg(tuning.cut_recovery, end[0], end[1], false, false, end[2], end[3]),
 	])
 
 func _start_thrust() -> void:
@@ -180,22 +195,27 @@ func _start_thrust() -> void:
 		_seg(tuning.thrust_windup, windup_h, start[1], false),
 		_seg(tuning.thrust_to_strike, strike_h, strike_p, true, true),
 		_seg(tuning.thrust_hold, strike_h, strike_p, true),
-		_seg(tuning.thrust_recovery, sh, start[1], false, false, start[2]),
+		_seg(tuning.thrust_recovery, sh, start[1], false, false, start[2], start[3]),
 	])
 
 func _set_segments(list: Array) -> void:
 	var from_h := hands
 	var from_p := point
 	var from_r := roll
+	var from_b := body
 	for s in list:
 		if is_nan(s["to_r"]):
 			s["to_r"] = from_r
+		if (s["to_b"] as Dictionary).is_empty():
+			s["to_b"] = from_b
 		s["from_h"] = from_h
 		s["from_p"] = from_p
 		s["from_r"] = from_r
+		s["from_b"] = from_b
 		from_h = s["to_h"]
 		from_p = s["to_p"]
 		from_r = s["to_r"]
+		from_b = s["to_b"]
 	_segments = list
 	_seg_index = 0
 	_seg_elapsed = 0.0
@@ -210,11 +230,13 @@ func _advance(delta: float) -> void:
 			hands = (s["from_h"] as Vector3).lerp(s["to_h"], t)
 			point = _slerp(s["from_p"], s["to_p"], t)
 			roll = lerpf(s["from_r"], s["to_r"], t)
+			body = Pose.lerp_body(s["from_b"], s["to_b"], t)
 			return
 		remaining = _seg_elapsed - s["dur"]
 		hands = s["to_h"]
 		point = s["to_p"]
 		roll = s["to_r"]
+		body = s["to_b"]
 		_seg_index += 1
 		_seg_elapsed = 0.0
 		# Re-base the next segment on where we actually are (matters after an interrupt).
@@ -222,6 +244,7 @@ func _advance(delta: float) -> void:
 			_segments[_seg_index]["from_h"] = hands
 			_segments[_seg_index]["from_p"] = point
 			_segments[_seg_index]["from_r"] = roll
+			_segments[_seg_index]["from_b"] = body
 	if action != Action.NONE:
 		action = Action.NONE
 		if _end_guard != "":
